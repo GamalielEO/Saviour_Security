@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Security System UI</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
+</head>
+<body>
+    <div class="container text-center mt-5">
+        <h1 class="mb-4">Security Management System</h1>
+
+        <!-- System Status -->
+        <div class="alert" id="statusAlert">
+            <i class="fas fa-wifi"></i>
+            Status: <strong id="statusText">Loading...</strong>
+        </div>
+
+        <!-- Visitor Password -->
+        <div class="info-box">
+            <h5>Visitor Password</h5>
+            <p class="password-display" id="visitorPassword">-</p>
+        </div>
+
+        <!-- Indicators -->
+        <div class="row mt-4">
+            <div class="col-md-6">
+                <h5>Unknown User</h5>
+                <div class="indicator" id="unknownUserIndicator"></div>
+            </div>
+            <div class="col-md-6">
+                <h5>Security Breach</h5>
+                <div class="indicator" id="securityBreachIndicator"></div>
+            </div>
+        </div>
+
+        <!-- Door Lock Controls -->
+        <div class="mt-4">
+            <h5>Door Status: <strong id="doorStatusText">Loading...</strong></h5>
+            <button onclick="updateDoor(1)" class="btn btn-danger" id="lockBtn">Lock Door</button>
+            <button onclick="updateDoor(0)" class="btn btn-success" id="unlockBtn">Unlock Door</button>
+        </div>
+
+        <!-- Security Mode Controls -->
+        <div class="mt-4">
+            <h5>Security Mode: <strong id="securityModeText">Loading...</strong></h5>
+            <button onclick="updateSecurity(1)" class="btn btn-warning" id="activateBtn">Activate Security Mode</button>
+            <button onclick="updateSecurity(0)" class="btn btn-secondary" id="deactivateBtn">Deactivate Security Mode</button>
+        </div>
+        
+        <h1>Copyright@OmijehPaulOlumesesystem</h1>
+    </div>
+
+    <!-- Socket.IO and custom JS -->
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        let isLoading = false;
+
+        // Initialize UI with current data
+        fetch('/data')
+            .then(response => response.json())
+            .then(updateUI)
+            .catch(console.error);
+
+        // WebSocket listener for real-time updates
+        socket.on('systemUpdate', updateUI);
+
+        function updateUI(data) {
+            // System Status
+            const isOnline = data.isConnected === true || data.isConnected === '1';
+            document.getElementById('statusText').textContent = isOnline ? 'Online' : 'Offline';
+            document.getElementById('statusAlert').className = `alert ${isOnline ? 'alert-success' : 'alert-danger'}`;
+            
+            // Visitor Password
+            document.getElementById('visitorPassword').textContent = data.visitorPassword || '-';
+            
+            // Indicators
+            document.getElementById('unknownUserIndicator').className = 
+                `indicator ${data.unknownUser == '1' ? 'red' : 'green'}`;
+            document.getElementById('securityBreachIndicator').className = 
+                `indicator ${data.securityBreach == '1' ? 'red' : 'green'}`;
+            
+            // Door Status
+            const isLocked = data.doorStatus == '1';
+            document.getElementById('doorStatusText').textContent = isLocked ? 'Locked' : 'Unlocked';
+            document.getElementById('lockBtn').disabled = isLocked;
+            document.getElementById('unlockBtn').disabled = !isLocked;
+            
+            // Security Mode
+            const isSecurityActive = data.securityMode == '1';
+            document.getElementById('securityModeText').textContent = isSecurityActive ? 'Active' : 'Inactive';
+            document.getElementById('activateBtn').disabled = isSecurityActive;
+            document.getElementById('deactivateBtn').disabled = !isSecurityActive;
+        }
+
+        async function updateDoor(value) {
+            if (isLoading) return;
+            isLoading = true;
+            
+            try {
+                const response = await fetch('/updateDoor', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ value })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Failed to update door');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Failed to update door status');
+            } finally {
+                isLoading = false;
+            }
+        }
+
+        async function updateSecurity(value) {
+            if (isLoading) return;
+            isLoading = true;
+            
+            try {
+                const response = await fetch('/updateSecurity', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ value })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Failed to update security mode');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Failed to update security mode');
+            } finally {
+                isLoading = false;
+            }
+        }
+    </script>
+</body>
+</html>
